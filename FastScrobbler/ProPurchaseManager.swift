@@ -185,7 +185,7 @@ final class ProPurchaseManager: ObservableObject {
         guard transaction.revocationDate == nil else { return false }
         guard !transaction.isUpgraded else { return false }
         if let expirationDate = transaction.expirationDate {
-            return expirationDate > Date()
+            return expirationDate.timeIntervalSinceReferenceDate > Date().timeIntervalSinceReferenceDate
         }
         return true
     }

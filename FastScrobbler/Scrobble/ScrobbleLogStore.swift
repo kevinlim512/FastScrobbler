@@ -54,7 +54,9 @@ final class ListeningHistoryReviewStore: ObservableObject {
                 var updated = existing
                 updated.track = entry.track
                 updated.wasAppleMusicFavorite = entry.wasAppleMusicFavorite
-                updated.queuedAt = max(existing.queuedAt, entry.queuedAt)
+                let existingTs = existing.queuedAt.timeIntervalSinceReferenceDate
+                let entryTs = entry.queuedAt.timeIntervalSinceReferenceDate
+                updated.queuedAt = entryTs > existingTs ? entry.queuedAt : existing.queuedAt
                 entriesByIdentity[identity] = updated
             } else {
                 entriesByIdentity[identity] = entry
@@ -106,10 +108,12 @@ final class ListeningHistoryReviewStore: ObservableObject {
     private func normalizedEntries(_ entries: [Entry]) -> [Entry] {
         entries.sorted {
             if $0.startTimestamp == $1.startTimestamp {
-                if $0.queuedAt == $1.queuedAt {
+                let t0 = $0.queuedAt.timeIntervalSinceReferenceDate
+                let t1 = $1.queuedAt.timeIntervalSinceReferenceDate
+                if t0 == t1 {
                     return $0.id.uuidString < $1.id.uuidString
                 }
-                return $0.queuedAt > $1.queuedAt
+                return t0 > t1
             }
             return $0.startTimestamp > $1.startTimestamp
         }
@@ -118,7 +122,9 @@ final class ListeningHistoryReviewStore: ObservableObject {
     private func submissionOrder(_ entries: [Entry]) -> [Entry] {
         entries.sorted {
             if $0.startTimestamp == $1.startTimestamp {
-                return $0.queuedAt < $1.queuedAt
+                let t0 = $0.queuedAt.timeIntervalSinceReferenceDate
+                let t1 = $1.queuedAt.timeIntervalSinceReferenceDate
+                return t0 < t1
             }
             return $0.startTimestamp < $1.startTimestamp
         }
@@ -149,7 +155,9 @@ final class ListeningHistoryReviewStore: ObservableObject {
             for entry in legacyEntries {
                 let identity = mergeIdentity(for: entry)
                 if let existing = map[identity] {
-                    if entry.queuedAt > existing.queuedAt {
+                    let entryTs = entry.queuedAt.timeIntervalSinceReferenceDate
+                    let existingTs = existing.queuedAt.timeIntervalSinceReferenceDate
+                    if entryTs > existingTs {
                         map[identity] = entry
                     }
                 } else {
@@ -344,7 +352,7 @@ enum RecoveryDuplicateMatcher {
 @MainActor
 final class ScrobbleLogStore: ObservableObject {
     enum Limits {
-        static let maxStoredEntries = 100
+        static let maxStoredEntries = 250
         static let defaultDisplayLimit = 50
         static let manualDisplayLimit = 30
         static let maxEntryAge: TimeInterval = 21 * 24 * 60 * 60
@@ -473,8 +481,12 @@ final class ScrobbleLogStore: ObservableObject {
         entries
     }
 
-    func manualEntries(limit: Int = Limits.manualDisplayLimit) -> [Entry] {
-        Array(entries.filter { $0.source == .manual }.prefix(max(0, limit)))
+    func manualEntries(limit: Int? = Limits.manualDisplayLimit) -> [Entry] {
+        let filtered = entries.filter { $0.source == .manual }
+        if let limit {
+            return Array(filtered.prefix(max(0, limit)))
+        }
+        return filtered
     }
 
     func record(
@@ -646,8 +658,11 @@ final class ScrobbleLogStore: ObservableObject {
 
         for entry in local + remote {
             let key = identity(for: entry)
+            let entryTs = entry.scrobbledAt.timeIntervalSinceReferenceDate
+            guard !entryTs.isNaN, !entryTs.isInfinite else { continue }
             if let existing = mergedByIdentity[key] {
-                if entry.scrobbledAt > existing.scrobbledAt {
+                let existingTs = existing.scrobbledAt.timeIntervalSinceReferenceDate
+                if entryTs > existingTs {
                     mergedByIdentity[key] = entry
                 }
             } else {
@@ -681,8 +696,11 @@ final class ScrobbleLogStore: ObservableObject {
             }
             for e in legacyEntries {
                 let key = mergeIdentity(for: e)
+                let eTs = e.scrobbledAt.timeIntervalSinceReferenceDate
+                guard !eTs.isNaN, !eTs.isInfinite else { continue }
                 if let existing = map[key] {
-                    if e.scrobbledAt > existing.scrobbledAt {
+                    let existingTs = existing.scrobbledAt.timeIntervalSinceReferenceDate
+                    if eTs > existingTs {
                         map[key] = e
                     }
                 } else {
@@ -724,13 +742,19 @@ final class ScrobbleLogStore: ObservableObject {
     }
 
     private func normalizedEntries(_ entries: [Entry], now: Date) -> [Entry] {
-        let cutoff = now.addingTimeInterval(-Limits.maxEntryAge)
-        var normalized = entries.filter { $0.scrobbledAt >= cutoff }
+        let cutoffTimestamp = now.timeIntervalSinceReferenceDate - Limits.maxEntryAge
+        var normalized = entries.filter { entry in
+            let ts = entry.scrobbledAt.timeIntervalSinceReferenceDate
+            guard !ts.isNaN, !ts.isInfinite else { return false }
+            return ts >= cutoffTimestamp
+        }
         normalized.sort {
-            if $0.scrobbledAt == $1.scrobbledAt {
+            let t0 = $0.scrobbledAt.timeIntervalSinceReferenceDate
+            let t1 = $1.scrobbledAt.timeIntervalSinceReferenceDate
+            if t0 == t1 {
                 return $0.startTimestamp > $1.startTimestamp
             }
-            return $0.scrobbledAt > $1.scrobbledAt
+            return t0 > t1
         }
         if normalized.count > Limits.maxStoredEntries {
             normalized.removeLast(normalized.count - Limits.maxStoredEntries)

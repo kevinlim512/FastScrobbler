@@ -18,12 +18,12 @@ PROJECT_COMPATIBILITY_VERSION = "Xcode 3.2"
 PROJECT_LAST_SWIFT_UPDATE_CHECK = "1600"
 PROJECT_LAST_UPGRADE_CHECK = "2640"
 SCHEME_LAST_UPGRADE_VERSION = "2640"
-IOS_APP_MARKETING_VERSION = "7.2"
-IOS_APP_CURRENT_PROJECT_VERSION = "7201"
-MAC_APP_MARKETING_VERSION = "7.2"
-MAC_APP_CURRENT_PROJECT_VERSION = "7201"
-EXTENSION_MARKETING_VERSION = "7.2"
-EXTENSION_CURRENT_PROJECT_VERSION = "7201"
+IOS_APP_MARKETING_VERSION = "7.3"
+IOS_APP_CURRENT_PROJECT_VERSION = "7303"
+MAC_APP_MARKETING_VERSION = "7.3"
+MAC_APP_CURRENT_PROJECT_VERSION = "7303"
+EXTENSION_MARKETING_VERSION = "7.3"
+EXTENSION_CURRENT_PROJECT_VERSION = "7303"
 
 MAIN_APP_BUNDLE_ID = "com.kevin.FastScrobbler"
 LIVE_ACTIVITY_BUNDLE_ID = "com.kevin.FastScrobbler.liveactivity"
@@ -61,14 +61,14 @@ CRASHLYTICS_SCRIPT = <<~SCRIPT.chomp
   fi
 
   gsp_path=""
-  if [ -f "${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist" ]; then
-    gsp_path="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist"
-  elif [ -f "${SRCROOT}/GoogleService-Info.plist" ]; then
+  if [ -f "${SRCROOT}/GoogleService-Info.plist" ]; then
     gsp_path="${SRCROOT}/GoogleService-Info.plist"
   elif [ -f "${SRCROOT}/FastScrobbler/Resources/GoogleService-Info.plist" ]; then
     gsp_path="${SRCROOT}/FastScrobbler/Resources/GoogleService-Info.plist"
   elif [ -f "${SRCROOT}/FastScrobbler/GoogleService-Info.plist" ]; then
     gsp_path="${SRCROOT}/FastScrobbler/GoogleService-Info.plist"
+  elif [ -f "${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist" ]; then
+    gsp_path="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist"
   fi
 
   if [ -z "${gsp_path}" ]; then
@@ -76,10 +76,13 @@ CRASHLYTICS_SCRIPT = <<~SCRIPT.chomp
     exit 0
   fi
 
-  if ! grep -q "<key>GOOGLE_APP_ID</key>" "${gsp_path}" || grep -q "YOUR_GOOGLE_APP_ID" "${gsp_path}"; then
-    echo "Skipping Crashlytics symbol upload: GOOGLE_APP_ID not configured in GoogleService-Info.plist."
-    exit 0
-  fi
+  app_id=$(/usr/bin/plutil -extract GOOGLE_APP_ID raw -o - "${gsp_path}" 2>/dev/null)
+  case "${app_id}" in
+    ""|*YOUR_GOOGLE_APP_ID*|REPLACE*)
+      echo "Skipping Crashlytics symbol upload: GOOGLE_APP_ID not configured in GoogleService-Info.plist."
+      exit 0
+      ;;
+  esac
 
   crashlytics_dir="${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics"
   if [ -f "${crashlytics_dir}/run" ]; then
@@ -95,14 +98,14 @@ IOS_CRASHLYTICS_SCRIPT = <<~SCRIPT.chomp
   fi
 
   gsp_path=""
-  if [ -f "${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist" ]; then
-    gsp_path="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist"
-  elif [ -f "${SRCROOT}/GoogleService-Info.plist" ]; then
+  if [ -f "${SRCROOT}/GoogleService-Info.plist" ]; then
     gsp_path="${SRCROOT}/GoogleService-Info.plist"
   elif [ -f "${SRCROOT}/FastScrobbler/Resources/GoogleService-Info.plist" ]; then
     gsp_path="${SRCROOT}/FastScrobbler/Resources/GoogleService-Info.plist"
   elif [ -f "${SRCROOT}/FastScrobbler/GoogleService-Info.plist" ]; then
     gsp_path="${SRCROOT}/FastScrobbler/GoogleService-Info.plist"
+  elif [ -f "${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist" ]; then
+    gsp_path="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist"
   fi
 
   if [ -z "${gsp_path}" ]; then
@@ -110,10 +113,13 @@ IOS_CRASHLYTICS_SCRIPT = <<~SCRIPT.chomp
     exit 0
   fi
 
-  if ! grep -q "<key>GOOGLE_APP_ID</key>" "${gsp_path}" || grep -q "YOUR_GOOGLE_APP_ID" "${gsp_path}"; then
-    echo "Skipping Crashlytics symbol upload: GOOGLE_APP_ID not configured in GoogleService-Info.plist."
-    exit 0
-  fi
+  app_id=$(/usr/bin/plutil -extract GOOGLE_APP_ID raw -o - "${gsp_path}" 2>/dev/null)
+  case "${app_id}" in
+    ""|*YOUR_GOOGLE_APP_ID*|REPLACE*)
+      echo "Skipping Crashlytics symbol upload: GOOGLE_APP_ID not configured in GoogleService-Info.plist."
+      exit 0
+      ;;
+  esac
 
   crashlytics_dir="${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics"
   if [ "${PLATFORM_NAME}" = "iphoneos" ]; then
@@ -262,6 +268,10 @@ end
 SHARED_CORE_SOURCES = %w[
   FastScrobbler/AppModel.swift
   FastScrobbler/ContentView.swift
+  FastScrobbler/Views/ContentView+HomeCards.swift
+  FastScrobbler/Views/ListeningHistoryReviewView.swift
+  FastScrobbler/Views/Components/ScrobbleLogComponents.swift
+  FastScrobbler/Views/Components/ViewStyleExtensions.swift
   FastScrobbler/LastFM/LastFMAuthManager.swift
   FastScrobbler/LastFM/LastFMClient.swift
   FastScrobbler/LastFM/LastFMSessionStore.swift
@@ -270,31 +280,45 @@ SHARED_CORE_SOURCES = %w[
   FastScrobbler/ListenBrainz/ListenBrainzConnectSheet.swift
   FastScrobbler/ListenBrainz/ListenBrainzSessionStore.swift
   FastScrobbler/LastFMSecrets.swift
-  FastScrobbler/FirstArtistOnlySettingsPage.swift
+  FastScrobbler/Settings/FirstArtistOnlySettingsPage.swift
   FastScrobbler/Models/Track.swift
   FastScrobbler/ProPurchaseManager.swift
   FastScrobbler/Scrobble/LivePlaybackSnapshot.swift
   FastScrobbler/Scrobble/ScrobbleBacklog.swift
   FastScrobbler/Scrobble/ScrobbleEngine.swift
+  FastScrobbler/Scrobble/ScrobbleEngine+Models.swift
+  FastScrobbler/Scrobble/ScrobbleEngine+PlaybackTiming.swift
+  FastScrobbler/Scrobble/ScrobbleEngine+RetryAndDedupe.swift
+  FastScrobbler/Scrobble/ScrobbleEngine+Status.swift
+  FastScrobbler/Scrobble/ScrobbleEngine+Submission.swift
   FastScrobbler/Scrobble/ManualScrobbleError.swift
   FastScrobbler/Scrobble/ScrobbleService.swift
   FastScrobbler/Scrobble/ScrobbleSkipReason.swift
   FastScrobbler/Scrobble/ScrobbleLogStore.swift
   FastScrobbler/Scrobble/RelativeScrobbleTimeFormatter.swift
-  FastScrobbler/SettingsView.swift
+  FastScrobbler/Settings/SettingsComponents.swift
+  FastScrobbler/Settings/SettingsView.swift
   FastScrobbler/WhatsNewRelease.swift
   FastScrobbler/ICloudSyncCoordinator.swift
 ].freeze
 
 IOS_APP_SOURCES = (SHARED_CORE_SOURCES + %w[
   FastScrobbler/AppDelegate.swift
-  FastScrobbler/AppleMusicAPISettingsPage.swift
+  FastScrobbler/Settings/AboutSettingsPage.swift
+  FastScrobbler/Settings/AccountSettingsPage.swift
+  FastScrobbler/Settings/AdvancedSettingsPage.swift
+  FastScrobbler/Settings/AppleMusicAPISettingsPage.swift
+  FastScrobbler/Settings/AppStorageSettingsPage.swift
   FastScrobbler/BackgroundTaskManager.swift
   FastScrobbler/Intents/ControlWidgetStatus.swift
   FastScrobbler/Intents/ScrobbleShortcutsIntents.swift
+  FastScrobbler/Settings/DebugSettingsPage.swift
   FastScrobbler/FullscreenNowPlayingView.swift
+  FastScrobbler/Settings/ICloudSyncSettingsPage.swift
+  FastScrobbler/Settings/ListeningHistorySettingsPage.swift
   FastScrobbler/LiveActivity/LiveActivityManager.swift
   FastScrobbler/LiveActivity/ScrobblingActivityAttributes.swift
+  FastScrobbler/Settings/LiveActivitySettingsPage.swift
   FastScrobbler/ManualScrobbleView.swift
   FastScrobbler/NowPlaying/AppleMusicFavorites.swift
   FastScrobbler/NowPlaying/AppleMusicNowPlayingObserver.swift
@@ -303,11 +327,14 @@ IOS_APP_SOURCES = (SHARED_CORE_SOURCES + %w[
   FastScrobbler/NowPlaying/PlaybackHistoryImporter.swift
   FastScrobbler/OrientationManager.swift
   FastScrobbler/Pro.swift
-  FastScrobbler/RemoveBracketsSettingsPage.swift
+  FastScrobbler/Settings/RemoveBracketsSettingsPage.swift
+  FastScrobbler/Settings/ScanButtonLocationSettingsPage.swift
   FastScrobbler/SceneDelegate.swift
+  FastScrobbler/Settings/ScrobbleControlsSettingsPage.swift
   FastScrobbler/ScreenshotModeManager.swift
   FastScrobbler/SetupHelpView.swift
-  FastScrobbler/TextReplacementSettingsPage.swift
+  FastScrobbler/Settings/TextReplacementSettingsPage.swift
+  FastScrobbler/Settings/ThemeSettingsPage.swift
   FastScrobbler/WhatsNewView.swift
 ]).freeze
 
@@ -320,33 +347,50 @@ MAC_APP_SOURCES = %w[
   FastScrobbler/ListenBrainz/ListenBrainzConnectSheet.swift
   FastScrobbler/ListenBrainz/ListenBrainzSessionStore.swift
   FastScrobbler/LastFMSecrets.swift
-  FastScrobbler/FirstArtistOnlySettingsPage.swift
+  FastScrobbler/Settings/FirstArtistOnlySettingsPage.swift
   FastScrobbler/Models/Track.swift
   FastScrobbler/ProPurchaseManager.swift
-  FastScrobbler/RemoveBracketsSettingsPage.swift
+  FastScrobbler/Settings/RemoveBracketsSettingsPage.swift
   FastScrobbler/Scrobble/LivePlaybackSnapshot.swift
   FastScrobbler/Scrobble/ScrobbleBacklog.swift
   FastScrobbler/Scrobble/ScrobbleEngine.swift
+  FastScrobbler/Scrobble/ScrobbleEngine+Models.swift
+  FastScrobbler/Scrobble/ScrobbleEngine+PlaybackTiming.swift
+  FastScrobbler/Scrobble/ScrobbleEngine+RetryAndDedupe.swift
+  FastScrobbler/Scrobble/ScrobbleEngine+Status.swift
+  FastScrobbler/Scrobble/ScrobbleEngine+Submission.swift
   FastScrobbler/Scrobble/ManualScrobbleError.swift
   FastScrobbler/Scrobble/ScrobbleService.swift
   FastScrobbler/Scrobble/ScrobbleSkipReason.swift
   FastScrobbler/Scrobble/ScrobbleLogStore.swift
   FastScrobbler/Scrobble/RelativeScrobbleTimeFormatter.swift
-  FastScrobbler/TextReplacementSettingsPage.swift
+  FastScrobbler/Settings/TextReplacementSettingsPage.swift
   FastScrobbler/WhatsNewRelease.swift
   FastScrobblerMac/AppModel.swift
   FastScrobblerMac/AppleMusicNowPlayingObserver.swift
   FastScrobblerMac/BackgroundTaskManager.swift
   FastScrobblerMac/ContentView.swift
+  FastScrobblerMac/Views/ContentView+MacHomeCards.swift
+  FastScrobblerMac/Views/MacFloatingControls.swift
+  FastScrobblerMac/Views/Components/MacScrobbleLogComponents.swift
+  FastScrobblerMac/Views/Components/MacViewStyleExtensions.swift
   FastScrobblerMac/FastScrobblerMacApp.swift
   FastScrobblerMac/LiveActivityManager.swift
   FastScrobblerMac/ManualScrobbleView.swift
   FastScrobblerMac/MenuBarController.swift
   FastScrobblerMac/MediaPlayerShims.swift
   FastScrobblerMac/PlaybackHistoryImporter.swift
-  FastScrobblerMac/SettingsView.swift
+  FastScrobblerMac/Settings/SettingsComponents.swift
+  FastScrobblerMac/Settings/MacGeneralSettingsCard.swift
+  FastScrobblerMac/Settings/MacScrobbleControlsSettingsCard.swift
+  FastScrobblerMac/Settings/MacAccountSettingsCard.swift
+  FastScrobblerMac/Settings/MacListenBrainzAccountCard.swift
+  FastScrobblerMac/Settings/MacICloudSyncSettingsCard.swift
+  FastScrobblerMac/Settings/MacSupportSettingsCard.swift
+  FastScrobblerMac/Settings/SettingsView.swift
   FastScrobblerMac/SetupHelpView.swift
   FastScrobblerMac/ListenBrainzConnectView.swift
+  FastScrobbler/ICloudSyncCoordinator.swift
 ].freeze
 
 LIVE_ACTIVITY_SOURCES = %w[

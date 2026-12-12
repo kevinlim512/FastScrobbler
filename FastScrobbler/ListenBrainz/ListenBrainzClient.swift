@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 
 final class ListenBrainzClient: Sendable {
     enum ClientError: Error, LocalizedError {
@@ -37,6 +38,7 @@ final class ListenBrainzClient: Sendable {
         }
     }
 
+    private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "FastScrobbler", category: "ListenBrainz")
     private let baseURL = URL(string: "https://api.listenbrainz.org/1/")!
     private let session: URLSession
 
@@ -176,6 +178,10 @@ final class ListenBrainzClient: Sendable {
             throw ClientError.invalidResponse
         }
 
+        let listenedAtSummary = payload.compactMap { $0["listened_at"] as? Int }.map(String.init).joined(separator: ",")
+        let bodyText = String(data: data.prefix(500), encoding: .utf8) ?? "<non-UTF8 body, \(data.count) bytes>"
+        logger.info("submit-listens type=\(listenType, privacy: .public) count=\(payload.count) listened_at=[\(listenedAtSummary, privacy: .public)] status=\(httpResponse.statusCode) body=\(bodyText, privacy: .public)")
+
         guard (200...299).contains(httpResponse.statusCode) else {
             if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 {
                 throw ClientError.invalidToken
@@ -185,6 +191,13 @@ final class ListenBrainzClient: Sendable {
                 throw ClientError.apiError(statusCode: httpResponse.statusCode, message: errorMsg)
             }
             throw ClientError.apiError(statusCode: httpResponse.statusCode, message: "Server returned status code \(httpResponse.statusCode)")
+        }
+
+        // A 2xx without {"status": "ok"} is not a confirmed save; fail so the listen is queued for retry.
+        let ack = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["status"] as? String
+        guard ack == "ok" else {
+            logger.warning("submit-listens 2xx without status=ok acknowledgement")
+            throw ClientError.apiError(statusCode: httpResponse.statusCode, message: "ListenBrainz did not acknowledge the submission.")
         }
     }
 }

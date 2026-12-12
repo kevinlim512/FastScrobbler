@@ -95,12 +95,15 @@ struct ManualScrobbleView: View {
     }
 
     private var groupedManualLogEntries: [GroupedManualScrobbleEntry] {
-        ConsecutivePlayGrouper.groups(
-            from: scrobbleLog.manualEntries(),
+        let groups = ConsecutivePlayGrouper.groups(
+            from: scrobbleLog.manualEntries(limit: nil),
             shouldGroup: { _ in true },
             dedupeKey: { "\($0.track.dedupeKey)" },
             memberID: \.id
-        ).map {
+        )
+        .prefix(max(0, ScrobbleLogStore.Limits.manualDisplayLimit))
+
+        return groups.map {
             GroupedManualScrobbleEntry(
                 representativeEntry: $0.representative,
                 count: $0.count,

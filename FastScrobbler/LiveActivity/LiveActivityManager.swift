@@ -49,7 +49,9 @@ final class LiveActivityManager {
         guard isEnabled else { return }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
 
-        let dismissalAt = max(backgroundedAt.addingTimeInterval(Self.maxBackgroundSeconds), Date().addingTimeInterval(60))
+        let d1 = backgroundedAt.addingTimeInterval(Self.maxBackgroundSeconds)
+        let d2 = Date().addingTimeInterval(60)
+        let dismissalAt = d1.timeIntervalSinceReferenceDate >= d2.timeIntervalSinceReferenceDate ? d1 : d2
         let activities = Activity<ScrobblingActivityAttributes>.activities.filter { $0.activityState == .active }
         guard !activities.isEmpty else { return }
 
@@ -220,12 +222,14 @@ final class LiveActivityManager {
         if let backgroundedAt = UserDefaults.standard.object(forKey: Self.backgroundedAtDefaultsKey) as? Date {
             // When the app is no longer open, mark the Live Activity content as stale after 30 minutes.
             // Avoid `end()` here: ended activities can disappear from Dynamic Island immediately.
-            let dismissalAt = max(backgroundedAt.addingTimeInterval(Self.maxBackgroundSeconds), Date().addingTimeInterval(60))
+            let d1 = backgroundedAt.addingTimeInterval(Self.maxBackgroundSeconds)
+        let d2 = Date().addingTimeInterval(60)
+        let dismissalAt = d1.timeIntervalSinceReferenceDate >= d2.timeIntervalSinceReferenceDate ? d1 : d2
 
             if activity == nil {
                 let activeExisting = Activity<ScrobblingActivityAttributes>.activities.filter { $0.activityState == .active }
                 activity = activeExisting.max(by: { a, b in
-                    contentLastEventAt(for: a) < contentLastEventAt(for: b)
+                    contentLastEventAt(for: a).timeIntervalSinceReferenceDate < contentLastEventAt(for: b).timeIntervalSinceReferenceDate
                 })
             }
             guard let activity else { return }

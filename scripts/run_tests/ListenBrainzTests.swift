@@ -391,6 +391,19 @@ func runListenBrainzTests() async {
         expect("submitScrobble completes successfully", false, detail: "Error: \(error)")
     }
 
+    // 2xx without a {"status": "ok"} acknowledgement must be treated as a failure
+    ListenBrainzMockURLProtocol.reset()
+    ListenBrainzMockURLProtocol.requestHandler = { request in
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        return (response, Data())
+    }
+    do {
+        try await client.submitScrobble(track: track, timestamp: now, userToken: "scrobble-token")
+        expect("submitScrobble throws on 2xx without acknowledgement", false, detail: "Expected error")
+    } catch {
+        expect("submitScrobble throws on 2xx without acknowledgement", true)
+    }
+
     // API error handling - 429 Rate Limit
     ListenBrainzMockURLProtocol.reset()
     ListenBrainzMockURLProtocol.requestHandler = { request in

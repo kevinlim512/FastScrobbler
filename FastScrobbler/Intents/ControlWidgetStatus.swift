@@ -26,7 +26,7 @@ enum ControlWidgetStatusStore {
         var entries = loadEntries()
         guard let entry = entries[kind.rawValue] else { return .idle }
 
-        if let expiresAt = entry.expiresAt, expiresAt <= now {
+        if let expiresAt = entry.expiresAt, expiresAt.timeIntervalSinceReferenceDate <= now.timeIntervalSinceReferenceDate {
             entries.removeValue(forKey: kind.rawValue)
             saveEntries(entries)
             return .idle

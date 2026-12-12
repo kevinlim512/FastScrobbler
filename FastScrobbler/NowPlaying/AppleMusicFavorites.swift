@@ -65,12 +65,18 @@ enum AppleMusicFavorites {
             return nil
         }
 
-        var pids: Set<UInt64> = []
-        pids.reserveCapacity(min(favoritesPlaylist.items.count, 256))
-        var sids: Set<String> = []
-        sids.reserveCapacity(min(favoritesPlaylist.items.count, 256))
+        let rawItems = favoritesPlaylist.items as NSArray
+        guard rawItems.count > 0 else {
+            return Index(persistentIDs: [], playbackStoreIDs: [])
+        }
 
-        for item in favoritesPlaylist.items {
+        var pids: Set<UInt64> = []
+        pids.reserveCapacity(min(rawItems.count, 256))
+        var sids: Set<String> = []
+        sids.reserveCapacity(min(rawItems.count, 256))
+
+        rawItems.enumerateObjects { obj, _, _ in
+            guard let item = obj as? MPMediaItem else { return }
             let pid = item.persistentID
             if pid != 0 { pids.insert(pid) }
 
@@ -107,15 +113,15 @@ enum AppleMusicLibrarySongs {
         guard MPMediaLibrary.authorizationStatus() == .authorized else { return nil }
 
         let query = MPMediaQuery.songs()
-        let items = query.items ?? []
-        guard !items.isEmpty else {
+        guard let rawItems = query.items as NSArray?, rawItems.count > 0 else {
             return Index(playbackStoreIDs: [])
         }
 
         var storeIDs: Set<String> = []
-        storeIDs.reserveCapacity(min(items.count, 2048))
+        storeIDs.reserveCapacity(min(rawItems.count, 2048))
 
-        for item in items {
+        rawItems.enumerateObjects { obj, _, _ in
+            guard let item = obj as? MPMediaItem else { return }
             let sid = item.playbackStoreID.trimmingCharacters(in: .whitespacesAndNewlines)
             if AppleMusicFavorites.isValidPlaybackStoreID(sid) {
                 storeIDs.insert(sid)

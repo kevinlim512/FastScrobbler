@@ -44,11 +44,12 @@ enum ManualScrobbleValidator {
             throw ManualScrobbleError.invalidTimestamp
         }
 
-        let timestampDate = Date(timeIntervalSince1970: TimeInterval(timestamp))
-        guard timestampDate <= now.addingTimeInterval(60) else {
+        let nowSeconds = now.timeIntervalSince1970
+        let timestampSeconds = Double(timestamp)
+        guard timestampSeconds <= nowSeconds + 60 else {
             throw ManualScrobbleError.timestampInFuture
         }
-        guard timestampDate >= now.addingTimeInterval(-14 * 24 * 60 * 60) else {
+        guard timestampSeconds >= nowSeconds - 14 * 24 * 60 * 60 else {
             throw ManualScrobbleError.timestampTooOld
         }
 

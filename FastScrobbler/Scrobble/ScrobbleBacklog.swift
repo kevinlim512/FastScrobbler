@@ -204,14 +204,14 @@ actor ScrobbleBacklog {
         if result.removedCount > 0 {
             logCleanup(result)
         }
-        await save(pruneBeforeWrite: false)
+        save(pruneBeforeWrite: false)
         return result
     }
 
     func clearAll() async {
         await loadIfNeeded()
         guard !items.isEmpty else {
-            await save(pruneBeforeWrite: false)
+            save(pruneBeforeWrite: false)
             return
         }
         let now = Date()
@@ -219,7 +219,7 @@ actor ScrobbleBacklog {
             tombstones[item.id] = now
         }
         items = []
-        await save(pruneBeforeWrite: false)
+        save(pruneBeforeWrite: false)
     }
 
     func enqueue(track: Track, startTimestamp: Int) async {
@@ -270,7 +270,7 @@ actor ScrobbleBacklog {
                 pendingServices: pendingServices
             )
         )
-        await save()
+        save()
     }
 
     func isMostRecentScrobble(dedupeKey: String) async -> Bool {
@@ -391,7 +391,7 @@ actor ScrobbleBacklog {
         let removedCount = initialCount - items.count
 
         if removedCount > 0 {
-            await save()
+            save()
         }
 
         return removedCount
@@ -438,10 +438,10 @@ actor ScrobbleBacklog {
 
         // Batch Last.fm scrobbles if sessionKey is present
         if let sessionKey, !sessionKey.isEmpty, let lastFMClient {
-            var eligibleIndices: [Int] = []
+            var eligibleIDs: [UUID] = []
             var lastFMItemsToBatch: [(track: Track, startTimestamp: Int)] = []
 
-            for (idx, item) in items.enumerated() {
+            for item in items {
                 if lastFMItemsToBatch.count >= maxItems { break }
                 guard item.startTimestamp > 0, item.attemptCount < 10 else { continue }
                 var pending = item.pendingServices
@@ -456,25 +456,29 @@ actor ScrobbleBacklog {
                     }
                 }
 
-                eligibleIndices.append(idx)
+                eligibleIDs.append(item.id)
                 lastFMItemsToBatch.append((track: item.track, startTimestamp: item.startTimestamp))
             }
 
             if !lastFMItemsToBatch.isEmpty {
                 do {
                     try await lastFMClient.scrobbleBatch(items: lastFMItemsToBatch, sessionKey: sessionKey)
-                    for idx in eligibleIndices {
-                        items[idx].pendingServices.remove(.lastfm)
-                        batchScrobbledItemIDs.insert(items[idx].id)
+                    for id in eligibleIDs {
+                        if let idx = items.firstIndex(where: { $0.id == id }) {
+                            items[idx].pendingServices.remove(.lastfm)
+                            batchScrobbledItemIDs.insert(id)
+                        }
                     }
                 } catch {
                     let shouldRetry = (error as? LastFMClient.ClientError)?.shouldRetryScrobble ?? true
-                    for idx in eligibleIndices {
-                        if !shouldRetry {
-                            items[idx].pendingServices.remove(.lastfm)
-                        } else {
-                            items[idx].attemptCount += 1
-                            items[idx].lastAttemptAt = now
+                    for id in eligibleIDs {
+                        if let idx = items.firstIndex(where: { $0.id == id }) {
+                            if !shouldRetry {
+                                items[idx].pendingServices.remove(.lastfm)
+                            } else {
+                                items[idx].attemptCount += 1
+                                items[idx].lastAttemptAt = now
+                            }
                         }
                     }
                 }
@@ -483,10 +487,10 @@ actor ScrobbleBacklog {
 
         // Batch ListenBrainz scrobbles if token is present
         if let listenBrainzToken, !listenBrainzToken.isEmpty {
-            var eligibleIndices: [Int] = []
+            var eligibleIDs: [UUID] = []
             var listensToBatch: [(track: Track, timestamp: Date)] = []
 
-            for (idx, item) in items.enumerated() {
+            for item in items {
                 if listensToBatch.count >= maxItems { break }
                 guard item.startTimestamp > 0, item.attemptCount < 10 else { continue }
                 var pending = item.pendingServices
@@ -501,25 +505,29 @@ actor ScrobbleBacklog {
                     }
                 }
 
-                eligibleIndices.append(idx)
+                eligibleIDs.append(item.id)
                 listensToBatch.append((track: item.track, timestamp: Date(timeIntervalSince1970: TimeInterval(item.startTimestamp))))
             }
 
             if !listensToBatch.isEmpty {
                 do {
                     try await listenBrainzClient.submitBatch(listens: listensToBatch, userToken: listenBrainzToken)
-                    for idx in eligibleIndices {
-                        items[idx].pendingServices.remove(.listenbrainz)
-                        batchScrobbledItemIDs.insert(items[idx].id)
+                    for id in eligibleIDs {
+                        if let idx = items.firstIndex(where: { $0.id == id }) {
+                            items[idx].pendingServices.remove(.listenbrainz)
+                            batchScrobbledItemIDs.insert(id)
+                        }
                     }
                 } catch {
                     let shouldRetry = (error as? ListenBrainzClient.ClientError)?.shouldRetryScrobble ?? true
-                    for idx in eligibleIndices {
-                        if !shouldRetry {
-                            items[idx].pendingServices.remove(.listenbrainz)
-                        } else {
-                            items[idx].attemptCount += 1
-                            items[idx].lastAttemptAt = now
+                    for id in eligibleIDs {
+                        if let idx = items.firstIndex(where: { $0.id == id }) {
+                            if !shouldRetry {
+                                items[idx].pendingServices.remove(.listenbrainz)
+                            } else {
+                                items[idx].attemptCount += 1
+                                items[idx].lastAttemptAt = now
+                            }
                         }
                     }
                 }
@@ -529,11 +537,16 @@ actor ScrobbleBacklog {
         var idx = 0
         while idx < items.count, sentCount < maxItems {
             var item = items[idx]
-            var scrobbledInThisFlush = batchScrobbledItemIDs.contains(item.id)
+            let itemID = item.id
+            var scrobbledInThisFlush = batchScrobbledItemIDs.contains(itemID)
 
             if item.startTimestamp <= 0 || item.attemptCount >= 10 || (item.pendingServices.isEmpty && !scrobbledInThisFlush) {
                 logger.warning("discarding backlog item after \(item.attemptCount, privacy: .public) attempts: \(item.track.artist, privacy: .public) – \(item.track.title, privacy: .public)")
-                items.remove(at: idx)
+                if idx < items.count, items[idx].id == itemID {
+                    items.remove(at: idx)
+                } else if let currentIndex = items.firstIndex(where: { $0.id == itemID }) {
+                    items.remove(at: currentIndex)
+                }
                 continue
             }
 
@@ -620,28 +633,32 @@ actor ScrobbleBacklog {
                     )
                     sentCount += 1
                 }
-                if idx < items.count, items[idx].id == item.id {
+                if idx < items.count, items[idx].id == itemID {
                     items.remove(at: idx)
-                    tombstones[item.id] = now
-                } else if let currentIndex = items.firstIndex(where: { $0.id == item.id }) {
+                    tombstones[itemID] = now
+                } else if let currentIndex = items.firstIndex(where: { $0.id == itemID }) {
                     items.remove(at: currentIndex)
-                    tombstones[item.id] = now
+                    tombstones[itemID] = now
+                    if currentIndex < idx {
+                        idx -= 1
+                    }
                 }
             } else {
                 if itemFailed {
                     item.attemptCount += 1
                     item.lastAttemptAt = now
                 }
-                if idx < items.count, items[idx].id == item.id {
+                if idx < items.count, items[idx].id == itemID {
                     items[idx] = item
-                } else if let currentIndex = items.firstIndex(where: { $0.id == item.id }) {
+                    idx += 1
+                } else if let currentIndex = items.firstIndex(where: { $0.id == itemID }) {
                     items[currentIndex] = item
+                    idx = currentIndex + 1
                 }
-                idx += 1
             }
         }
 
-        await save()
+        save()
         return FlushResult(sentCount: sentCount, skippedCount: skippedCount, remainingCount: items.count, sentItems: sentItems)
     }
 
@@ -655,7 +672,7 @@ actor ScrobbleBacklog {
         )
         items = merged.items
         tombstones = merged.tombstones
-        await save()
+        save()
     }
 
     func replaceItemsForSync(_ syncedItems: [Item]) async {
@@ -669,15 +686,21 @@ actor ScrobbleBacklog {
         remoteTombstones: [UUID: Date],
         now: Date = Date()
     ) -> (items: [Item], tombstones: [UUID: Date]) {
-        let cutoff = now.addingTimeInterval(-CleanupLimits.maxTombstoneAge)
+        let cutoffTimestamp = now.timeIntervalSinceReferenceDate - CleanupLimits.maxTombstoneAge
 
         var mergedTombstones: [UUID: Date] = [:]
-        for (id, date) in localTombstones where date >= cutoff {
-            mergedTombstones[id] = date
+        for (id, date) in localTombstones {
+            let ts = date.timeIntervalSinceReferenceDate
+            if !ts.isNaN, !ts.isInfinite, ts >= cutoffTimestamp {
+                mergedTombstones[id] = date
+            }
         }
-        for (id, date) in remoteTombstones where date >= cutoff {
+        for (id, date) in remoteTombstones {
+            let ts = date.timeIntervalSinceReferenceDate
+            guard !ts.isNaN, !ts.isInfinite, ts >= cutoffTimestamp else { continue }
             if let existing = mergedTombstones[id] {
-                mergedTombstones[id] = max(existing, date)
+                let existingTs = existing.timeIntervalSinceReferenceDate
+                mergedTombstones[id] = ts > existingTs ? date : existing
             } else {
                 mergedTombstones[id] = date
             }
@@ -685,24 +708,26 @@ actor ScrobbleBacklog {
 
         var mergedByID: [UUID: Item] = [:]
 
-        func mutationDate(for item: Item) -> Date {
-            item.lastAttemptAt ?? item.queuedAt
+        func mutationTimestamp(for item: Item) -> Double {
+            (item.lastAttemptAt ?? item.queuedAt).timeIntervalSinceReferenceDate
         }
 
         func shouldReplace(existing: Item, with candidate: Item) -> Bool {
-            let existingDate = mutationDate(for: existing)
-            let candidateDate = mutationDate(for: candidate)
-            if candidateDate != existingDate {
-                return candidateDate > existingDate
+            let existingTs = mutationTimestamp(for: existing)
+            let candidateTs = mutationTimestamp(for: candidate)
+            if candidateTs != existingTs {
+                return candidateTs > existingTs
             }
-            if candidate.queuedAt != existing.queuedAt {
-                return candidate.queuedAt > existing.queuedAt
+            let candidateQueuedTs = candidate.queuedAt.timeIntervalSinceReferenceDate
+            let existingQueuedTs = existing.queuedAt.timeIntervalSinceReferenceDate
+            if candidateQueuedTs != existingQueuedTs {
+                return candidateQueuedTs > existingQueuedTs
             }
             return candidate.startTimestamp > existing.startTimestamp
         }
 
         for item in localItems + remoteItems {
-            if let tombstoneDate = mergedTombstones[item.id], mutationDate(for: item) <= tombstoneDate {
+            if let tombstoneDate = mergedTombstones[item.id], mutationTimestamp(for: item) <= tombstoneDate.timeIntervalSinceReferenceDate {
                 continue
             }
             if let existing = mergedByID[item.id] {
@@ -716,7 +741,7 @@ actor ScrobbleBacklog {
 
         let sortedItems = mergedByID.values.sorted {
             if $0.startTimestamp == $1.startTimestamp {
-                return $0.queuedAt > $1.queuedAt
+                return $0.queuedAt.timeIntervalSinceReferenceDate > $1.queuedAt.timeIntervalSinceReferenceDate
             }
             return $0.startTimestamp > $1.startTimestamp
         }
@@ -759,11 +784,11 @@ actor ScrobbleBacklog {
         let result = pruneItems(now: Date())
         if result.removedCount > 0 {
             logCleanup(result)
-            await save(pruneBeforeWrite: false)
+            save(pruneBeforeWrite: false)
         }
     }
 
-    private func save(pruneBeforeWrite: Bool = true) async {
+    private func save(pruneBeforeWrite: Bool = true) {
         saveTombstones()
         let url = fileURL()
         do {
@@ -792,13 +817,19 @@ actor ScrobbleBacklog {
               let decoded = try? JSONDecoder().decode([UUID: Date].self, from: data) else {
             return
         }
-        let cutoff = Date().addingTimeInterval(-CleanupLimits.maxTombstoneAge)
-        tombstones = decoded.filter { $0.value >= cutoff }
+        let cutoffTimestamp = Date().timeIntervalSinceReferenceDate - CleanupLimits.maxTombstoneAge
+        tombstones = decoded.filter {
+            let ts = $0.value.timeIntervalSinceReferenceDate
+            return !ts.isNaN && !ts.isInfinite && ts >= cutoffTimestamp
+        }
     }
 
     private func saveTombstones() {
-        let cutoff = Date().addingTimeInterval(-CleanupLimits.maxTombstoneAge)
-        let pruned = tombstones.filter { $0.value >= cutoff }
+        let cutoffTimestamp = Date().timeIntervalSinceReferenceDate - CleanupLimits.maxTombstoneAge
+        let pruned = tombstones.filter {
+            let ts = $0.value.timeIntervalSinceReferenceDate
+            return !ts.isNaN && !ts.isInfinite && ts >= cutoffTimestamp
+        }
         tombstones = pruned
         if let data = try? JSONEncoder().encode(pruned) {
             AppGroup.userDefaults.set(data, forKey: Self.tombstonesDefaultsKey)
@@ -824,7 +855,7 @@ actor ScrobbleBacklog {
         if items.count > CleanupLimits.maxPendingItems {
             items.sort {
                 if $0.startTimestamp == $1.startTimestamp {
-                    return $0.queuedAt > $1.queuedAt
+                    return $0.queuedAt.timeIntervalSinceReferenceDate > $1.queuedAt.timeIntervalSinceReferenceDate
                 }
                 return $0.startTimestamp > $1.startTimestamp
             }

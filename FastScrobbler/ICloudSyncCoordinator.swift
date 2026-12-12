@@ -318,7 +318,7 @@ private enum SyncedSettingsStore {
         var mergedByKey = Dictionary(uniqueKeysWithValues: local.entries.map { ($0.key, $0) })
         for entry in remote.entries {
             if let existing = mergedByKey[entry.key] {
-                if entry.updatedAt >= existing.updatedAt {
+                if entry.updatedAt.timeIntervalSinceReferenceDate >= existing.updatedAt.timeIntervalSinceReferenceDate {
                     mergedByKey[entry.key] = entry
                 }
             } else {
@@ -926,7 +926,7 @@ final class ICloudSyncCoordinator: NSObject, ObservableObject {
     private func maxOptionalDate(_ lhs: Date?, _ rhs: Date?) -> Date? {
         switch (lhs, rhs) {
         case let (.some(left), .some(right)):
-            return max(left, right)
+            return left.timeIntervalSinceReferenceDate >= right.timeIntervalSinceReferenceDate ? left : right
         case (.some, .none):
             return lhs
         case (.none, .some):
@@ -939,7 +939,7 @@ final class ICloudSyncCoordinator: NSObject, ObservableObject {
     private func minOptionalDate(_ lhs: Date?, _ rhs: Date?) -> Date? {
         switch (lhs, rhs) {
         case let (.some(left), .some(right)):
-            return min(left, right)
+            return left.timeIntervalSinceReferenceDate <= right.timeIntervalSinceReferenceDate ? left : right
         case (.some, .none):
             return lhs
         case (.none, .some):

@@ -11,7 +11,7 @@ func runScrobbleLogStoreTests() {
         let scrobbledAt: Int
     }
 
-    let maxStoredEntries = 100
+    let maxStoredEntries = 250
     let defaultDisplayLimit = 50
     let manualDisplayLimit = 30
     let maxEntryAgeSeconds = 21 * 24 * 60 * 60
@@ -39,8 +39,12 @@ func runScrobbleLogStoreTests() {
         Array(entries.prefix(max(0, limit)))
     }
 
-    func manualEntries(_ entries: [FakeLogEntry], limit: Int = manualDisplayLimit) -> [FakeLogEntry] {
-        Array(entries.filter { $0.source == "manual" }.prefix(max(0, limit)))
+    func manualEntries(_ entries: [FakeLogEntry], limit: Int? = manualDisplayLimit) -> [FakeLogEntry] {
+        let filtered = entries.filter { $0.source == "manual" }
+        if let limit {
+            return Array(filtered.prefix(max(0, limit)))
+        }
+        return filtered
     }
 
     func mergeLogEntries(shared: [FakeLogEntry], legacy: [FakeLogEntry], now: Int) -> [FakeLogEntry] {
@@ -66,13 +70,13 @@ func runScrobbleLogStoreTests() {
     let recent = FakeLogEntry(id: "recent", source: "live", key: "track-recent", startTimestamp: now - 60, scrobbledAt: now - 60)
     expectEqual("normalization removes entries older than 21 days", normalizedEntries([old, recent], now: now).map(\.id), ["recent"])
 
-    let oversized = (0..<110).map { index in
+    let oversized = (0..<270).map { index in
         FakeLogEntry(id: "\(index)", source: "live", key: "track-\(index)", startTimestamp: now - index, scrobbledAt: now - index)
     }
     let trimmed = normalizedEntries(oversized, now: now)
-    expectEqual("normalization trims stored log to 100 entries", trimmed.count, maxStoredEntries)
+    expectEqual("normalization trims stored log to 250 entries", trimmed.count, maxStoredEntries)
     expect("normalization preserves newest stored entry", trimmed.contains(where: { $0.id == "0" }))
-    expect("normalization drops oldest excess entry", !trimmed.contains(where: { $0.id == "109" }))
+    expect("normalization drops oldest excess entry", !trimmed.contains(where: { $0.id == "269" }))
 
     let sameSubmitTimeOlderStart = FakeLogEntry(id: "older-start", source: "live", key: "track-a", startTimestamp: now - 500, scrobbledAt: now - 100)
     let newestSubmitTime = FakeLogEntry(id: "newest-submit", source: "live", key: "track-b", startTimestamp: now - 600, scrobbledAt: now - 50)
@@ -94,6 +98,7 @@ func runScrobbleLogStoreTests() {
     }
     expectEqual("recentEntries uses the 50-entry default display limit", recentEntries(helperEntries).count, defaultDisplayLimit)
     expectEqual("manualEntries filters manual rows before applying the 30-entry limit", manualEntries(helperEntries).count, manualDisplayLimit)
+    expectEqual("manualEntries with nil limit returns all matching manual rows", manualEntries(helperEntries, limit: nil).count, 35)
     expectEqual("negative helper limits return no entries", recentEntries(helperEntries, limit: -1).count, 0)
 
     section("Scrobble Log · Merge identity")

@@ -69,6 +69,19 @@ func runConsecutivePlayGroupingTests() {
         FakeEntry(id: index, source: "playbackHistory", key: "song-a")
     }
     let limitedGroups = grouped(limitedEntries)
-    expectEqual("grouping runs after the existing 50-entry fetch limit", limitedEntries.count, 50)
     expectEqual("grouping preserves all fetched members even when rows collapse", limitedGroups.flatMap(\.memberIDs).count, 50)
+
+    let repeatedEntries = (0..<120).map { index in
+        FakeEntry(id: index, source: "live", key: "song-\(index / 2)")
+    }
+    let unique50Groups = Array(grouped(repeatedEntries).prefix(50))
+    expectEqual("grouping before taking prefix produces 50 unique items", unique50Groups.count, 50)
+    expectEqual("50 unique items cover 100 consecutive repeat plays", unique50Groups.flatMap(\.memberIDs).count, 100)
+
+    let manualEntries = (0..<80).map { index in
+        FakeEntry(id: index, source: "manual", key: "song-\(index / 2)")
+    }
+    let unique30ManualGroups = Array(grouped(manualEntries).prefix(30))
+    expectEqual("grouping before taking prefix produces 30 distinct manual items", unique30ManualGroups.count, 30)
+    expectEqual("30 distinct manual items cover 60 consecutive repeat plays", unique30ManualGroups.flatMap(\.memberIDs).count, 60)
 }
