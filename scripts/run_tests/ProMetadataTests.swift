@@ -172,4 +172,46 @@ func runProMetadataTests() {
     expect("meta key is case-insensitive",           keyWithMeta == keyWithMetaLo,        detail: "meta='\(keyWithMeta)' metaLo='\(keyWithMetaLo)'")
     expect("persistentID=0 falls through to sid",   stableLibraryIdentity(persistentID: 0, playbackStoreID: "x", artist: "A", title: "T", album: nil) == "sid:x")
     expect("empty sid falls through to meta",        stableLibraryIdentity(persistentID: nil, playbackStoreID: "  ", artist: "A", title: "T", album: nil) == "meta:a|t|")
+
+    // ─── Album artist follows first-artist-only and Artist text replacements ─────
+
+    section("Album artist · first-artist-only and text replacement (real Track)")
+
+    let collab = Track(artist: "Romeo Santos & Prince Royce", title: "Song", album: "Better Late Than Never",
+                       albumArtist: "Romeo Santos & Prince Royce")
+
+    let firstOnly = collab.applyingFirstArtistOnlyIfNeeded(ignoredArtists: [])
+    expect("first-artist-only splits artist", firstOnly.artist == "Romeo Santos", detail: "got '\(firstOnly.artist)'")
+    expect("first-artist-only splits album artist", firstOnly.albumArtist == "Romeo Santos", detail: "got '\(firstOnly.albumArtist ?? "nil")'")
+
+    let ignored = collab.applyingFirstArtistOnlyIfNeeded(ignoredArtists: ["Romeo Santos & Prince Royce"])
+    expect("ignored artist leaves artist unchanged", ignored.artist == collab.artist)
+    expect("ignored artist leaves album artist unchanged", ignored.albumArtist == collab.albumArtist)
+
+    let soloAlbumArtist = Track(artist: "A & B", title: "T", album: "Al", albumArtist: "A")
+        .applyingFirstArtistOnlyIfNeeded(ignoredArtists: [])
+    expect("single-name album artist unchanged", soloAlbumArtist.albumArtist == "A")
+    expect("artist still split when album artist is single", soloAlbumArtist.artist == "A")
+
+    let noAlbumArtist = Track(artist: "A & B", title: "T", album: "Al")
+        .applyingFirstArtistOnlyIfNeeded(ignoredArtists: [])
+    expect("nil album artist stays nil", noAlbumArtist.albumArtist == nil)
+
+    let onlyAlbumArtistCollab = Track(artist: "A", title: "T", album: "Al", albumArtist: "A & B")
+        .applyingFirstArtistOnlyIfNeeded(ignoredArtists: [])
+    expect("album artist split even when artist is single", onlyAlbumArtistCollab.albumArtist == "A")
+
+    let base = Track(artist: "X Feat", title: "X Feat", album: "X Feat", albumArtist: "X Feat")
+    let artistRule = base.applyingTextReplacements([TextReplacementRule(id: UUID(), find: " Feat", replace: "", scope: .artist)])
+    expect("artist scope replaces artist", artistRule.artist == "X")
+    expect("artist scope replaces album artist", artistRule.albumArtist == "X")
+    expect("artist scope leaves title/album", artistRule.title == "X Feat" && artistRule.album == "X Feat")
+
+    let allRule = base.applyingTextReplacements([TextReplacementRule(id: UUID(), find: " Feat", replace: "", scope: .all)])
+    expect("all scope replaces album artist", allRule.albumArtist == "X")
+
+    let trackRule = base.applyingTextReplacements([TextReplacementRule(id: UUID(), find: " Feat", replace: "", scope: .track)])
+    let albumRule = base.applyingTextReplacements([TextReplacementRule(id: UUID(), find: " Feat", replace: "", scope: .album)])
+    expect("track scope leaves album artist", trackRule.albumArtist == "X Feat")
+    expect("album scope leaves album artist", albumRule.albumArtist == "X Feat")
 }

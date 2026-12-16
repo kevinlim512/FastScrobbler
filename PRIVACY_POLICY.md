@@ -11,7 +11,7 @@ FastScrobbler is an iOS and macOS app for scrobbling Apple Music / Music app pla
 - If you enable **iCloud Sync**, FastScrobbler stores certain app data in your iCloud account so it can sync across your devices.
 - If you enable **Scrobble Recently Played from Apple Music API** on iOS, FastScrobbler requests your recently played tracks from Apple Music.
 - FastScrobbler uses **Firebase Crashlytics** to receive basic crash diagnostics and stability data from the app.
-- FastScrobbler does **not**:
+- FastScrobbler does **NOT**:
   - collect your listening data, Last.fm session key, or ListenBrainz user token
   - use advertising identifiers
   - track you across apps and websites

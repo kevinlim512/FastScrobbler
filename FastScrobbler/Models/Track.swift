@@ -765,10 +765,12 @@ extension Track {
             switch rule.scope {
             case .all:
                 copy.artist = copy.artist.replacingOccurrences(of: rule.find, with: rule.replace)
+                copy.albumArtist = copy.albumArtist?.replacingOccurrences(of: rule.find, with: rule.replace)
                 copy.title = copy.title.replacingOccurrences(of: rule.find, with: rule.replace)
                 copy.album = copy.album?.replacingOccurrences(of: rule.find, with: rule.replace)
             case .artist:
                 copy.artist = copy.artist.replacingOccurrences(of: rule.find, with: rule.replace)
+                copy.albumArtist = copy.albumArtist?.replacingOccurrences(of: rule.find, with: rule.replace)
             case .track:
                 copy.title = copy.title.replacingOccurrences(of: rule.find, with: rule.replace)
             case .album:
@@ -791,12 +793,15 @@ extension Track {
     }
 
     func applyingFirstArtistOnlyIfNeeded(ignoredArtists: [String] = ProSettings.firstArtistOnlyIgnoredArtists()) -> Track {
-        guard let firstArtist = Self.firstArtistOnly(from: artist, ignoredArtists: ignoredArtists) else {
+        let firstArtist = Self.firstArtistOnly(from: artist, ignoredArtists: ignoredArtists)
+        let firstAlbumArtist = albumArtist.flatMap { Self.firstArtistOnly(from: $0, ignoredArtists: ignoredArtists) }
+        guard firstArtist != nil || firstAlbumArtist != nil else {
             return self
         }
 
         var copy = self
-        copy.artist = firstArtist
+        if let firstArtist { copy.artist = firstArtist }
+        if let firstAlbumArtist { copy.albumArtist = firstAlbumArtist }
         return copy
     }
 
