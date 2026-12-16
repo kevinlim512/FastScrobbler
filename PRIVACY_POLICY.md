@@ -1,20 +1,32 @@
 # Privacy Policy for FastScrobbler
 
-**Effective date:** August 23, 2026
+**Effective date:** 16 December 2026
 
 FastScrobbler is an iOS and macOS app for scrobbling Apple Music / Music app plays to Last.fm and ListenBrainz.
 
 ## Summary
 
 - FastScrobbler does **not** run a developer-owned backend service.
-- The app sends track metadata to **Last.fm** and/or **ListenBrainz** only after you connect your account(s) and use scrobbling features, including Shortcuts and Control Center widgets.
-- If you enable **iCloud Sync**, FastScrobbler stores certain app data in your iCloud account so it can sync across your devices.
+- The app sends track metadata (scrobbles and now-playing updates) to **Last.fm** and/or **ListenBrainz** only after you connect your account(s) and use scrobbling features, including Shortcuts and Control Center widgets.
+- If you enable **iCloud Sync** (iOS and macOS), FastScrobbler stores certain app data in your iCloud account so it can sync across your devices.
 - If you enable **Scrobble Recently Played from Apple Music API** on iOS, FastScrobbler requests your recently played tracks from Apple Music.
 - FastScrobbler uses **Firebase Crashlytics** to receive basic crash diagnostics and stability data from the app.
 - FastScrobbler does **NOT**:
   - collect your listening data, Last.fm session key, or ListenBrainz user token
   - use advertising identifiers
   - track you across apps and websites
+
+## What FastScrobbler does NOT do
+
+- **FastScrobbler does not use Firebase for behavioral analytics, advertising, or cross-app tracking.**
+- **FastScrobbler does not send your music listening data, Apple Music library contents, Last.fm session key, or ListenBrainz user token to the developer.**
+- **FastScrobbler does not sell your personal information.**
+
+### Advertising
+
+- FastScrobbler does not show ads.
+- FastScrobbler does not use the advertising identifier (IDFA).
+- FastScrobbler does not use third-party advertising or cross-app tracking SDKs.
 
 ## Information the app accesses
 
@@ -28,7 +40,7 @@ With your permission, FastScrobbler reads Apple Music / Media Library data to id
 - Playback timestamps (e.g., "last played" time)
 - Local media identifiers (e.g., persistent IDs)
 
-FastScrobbler uses this information to determine what to submit to Last.fm or ListenBrainz. Local media identifiers are used only on-device.
+FastScrobbler uses this information to determine what to submit to Last.fm or ListenBrainz. Local media identifiers are never sent to Last.fm, ListenBrainz or the developer. They are used on-device and, if you enable iCloud Sync, may be stored in your own iCloud account (see "Optional iCloud Sync" below).
 
 ### Apple Music API recent tracks (optional, iOS)
 
@@ -81,12 +93,12 @@ Some data may be stored in an app group container so the iOS app and its extensi
 
 ### Optional iCloud Sync
 
-If you enable iCloud Sync on iOS, FastScrobbler stores certain app data in your iCloud account so it can sync across your devices signed into the same Apple ID. This may include:
+If you enable iCloud Sync on iOS or macOS, FastScrobbler stores certain app data as files in its iCloud Drive container in your iCloud account so it can sync across your devices signed into the same Apple ID. This may include:
 
-- App settings and preferences
-- Queued scrobbles / retry backlog
+- App settings and preferences, including any text-replacement rules, keyword lists and ignored-artist lists you have entered
+- Queued scrobbles / retry backlog (which can include track metadata and local media identifiers)
 - Recent scrobble log
-- Listening history import state used to avoid duplicate imports
+- Listening history import state used to avoid duplicate imports (iOS; may include local media identifiers and play counts)
 
 FastScrobbler does not sync your Last.fm session key or ListenBrainz user token to iCloud through this feature.
 
@@ -100,6 +112,8 @@ When you use FastScrobbler with Last.fm connected, the app sends requests direct
 - Album (if available)
 - Track duration (if available)
 - A timestamp representing when playback started / occurred (for scrobbles)
+- Now-playing updates for the track currently playing (if enabled)
+- Requests to look up your Last.fm username and, if enabled, to "love" a track
 
 Last.fm also receives standard network information, such as your IP address, as part of providing its service. Your use of Last.fm is governed by Last.fm’s own terms and privacy policy.
 
@@ -111,6 +125,8 @@ When you use FastScrobbler with ListenBrainz connected, the app sends requests d
 - Album title (if available)
 - Track duration (if available)
 - A timestamp representing when playback occurred (for scrobbles / listens)
+- Now-playing updates for the track currently playing (if enabled)
+- Your ListenBrainz user token, to authorize requests
 
 ListenBrainz also receives standard network information, such as your IP address, as part of providing its service. Your use of ListenBrainz is governed by the MetaBrainz Foundation / ListenBrainz privacy terms.
 
@@ -129,20 +145,9 @@ FastScrobbler uses Firebase Crashlytics, a Google service, to collect basic cras
 - Crash reports and stack traces
 - Device model, OS version, and app version/build number
 - Timestamps, session counts, and whether the app was in the foreground or background
+- A Firebase installation identifier / random per-install ID used to group crashes by installation
 
-Crash reports may still contain incidental technical context about app state at the time of a crash.
-
-## What FastScrobbler does NOT do
-
-- **FastScrobbler does not use Firebase for behavioral analytics, advertising, or cross-app tracking.**
-- **FastScrobbler does not send your music listening data, Apple Music library contents, Last.fm session key, or ListenBrainz user token to the developer.**
-- **FastScrobbler does not sell your personal information.**
-
-### Advertising
-
-- FastScrobbler does not show ads.
-- FastScrobbler does not use the advertising identifier (IDFA).
-- FastScrobbler does not use third-party advertising or cross-app tracking SDKs.
+Crash reports may still contain incidental technical context about app state at the time of a crash. This information is not used for advertising or to track you across apps and websites.
 
 ## Data retention and deletion
 
@@ -167,4 +172,4 @@ If this policy changes, the "Effective date" above will be updated.
 
 ## Contact
 
-For questions about this policy, contact the developer or community at **r/FastScrobbler on Reddit**.
+For questions about this policy, contact the developer at **r/FastScrobbler on Reddit**.
